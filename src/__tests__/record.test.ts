@@ -250,6 +250,20 @@ describe('RecordPlugin destroy-time record-end delivery (realistic async onstop)
     expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 
+  it('delivers the final record-end blob when destroy() comes right after stopRecording()', async () => {
+    const plugin = RecordPlugin.create()
+    const onEnd = jest.fn()
+    plugin.on('record-end', onEnd)
+
+    await plugin.startRecording()
+    plugin.stopRecording()
+    plugin.destroy()
+    await flushMicrotasks()
+
+    expect(onEnd).toHaveBeenCalledTimes(1)
+    expect(onEnd).toHaveBeenCalledWith(expect.any(Blob))
+  })
+
   it('creates no recorded-audio blob URL when a record-end listener destroys the plugin', async () => {
     const plugin = RecordPlugin.create()
     const onEnd = jest.fn(() => plugin.destroy())
@@ -1348,6 +1362,26 @@ describe('RecordPlugin destroy-time record-end delivery (realistic async onstop)
           }
         },
       )
+
+      it('continuous: keeps the recording when a timeupdate listener destroys the plugin at its end', async () => {
+        const { wavesurfer, plugin, at, frame, restore } = setUpMicrophone(continuous)
+        try {
+          const onEnd = jest.fn()
+          plugin.on('record-end', onEnd)
+          await plugin.startRecording()
+          frame(11)
+          await flushMicrotasks()
+          const timeUpdate = jest.fn(() => plugin.destroy())
+          wavesurfer.on('timeupdate', timeUpdate)
+          at(25)
+          plugin.stopRecording()
+          expect(timeUpdate).toHaveBeenCalledTimes(1)
+          await flushMicrotasks()
+          expect(onEnd).toHaveBeenCalledTimes(1)
+        } finally {
+          restore()
+        }
+      })
 
       it.each(modes)('%s: does not draw over a paused recording when it ends', async (_mode, pluginOptions) => {
         const { wavesurfer, plugin, frame, restore } = setUpMicrophone(pluginOptions)

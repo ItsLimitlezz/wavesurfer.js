@@ -250,7 +250,8 @@ function setupRecord(
   // and -- definePlugin disposes the scope before the 'destroy' event and
   // unAll() -- while the app's listeners are still subscribed.
   ctx.scope.add(() => {
-    if (isActive()) finalRecordEndListeners = host.recordEndListeners()
+    // Also for a recording that was stopped just now: the 'stop' event of its recorder is still to come
+    if (mediaRecorder) finalRecordEndListeners = host.recordEndListeners()
     applyOriginalOptionsIfNeeded()
     stopRecording()
     stopMic()
